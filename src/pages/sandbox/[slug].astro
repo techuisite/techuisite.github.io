@@ -1,0 +1,25 @@
+---
+// A test post, rendered exactly like a real one but unlisted and marked noindex.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostArticle from '../../components/PostArticle.astro';
+import { getCollection } from 'astro:content';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('sandbox')).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      prevPost: index < posts.length - 1 ? posts[index + 1] : null,
+      nextPost: index > 0 ? posts[index - 1] : null,
+    },
+  }));
+}
+
+const { post, prevPost, nextPost } = Astro.props;
+---
+
+<BaseLayout title={post.data.title} description={post.data.description} image={post.data.image} article={true} noindex={true}>
+  <PostArticle post={post} prevPost={prevPost} nextPost={nextPost} basePath="/sandbox" backHref="/sandbox" backLabel="Back to sandbox" />
+</BaseLayout>

@@ -1,0 +1,78 @@
+---
+// Unlisted test area: nothing links here, and search engines are asked not to index it.
+// Posts come from src/content/sandbox and never appear on the homepage, archive or RSS.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('sandbox')).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' });
+---
+
+<BaseLayout title="Sandbox" description="Test posts for Alvalog publishing." noindex={true}>
+  <div class="sandbox">
+    <header>
+      <h1>Sandbox</h1>
+      <p>Test posts sent to <code>src/content/sandbox/</code>. They use the same format as real posts but don't appear on the homepage, archive or RSS feed.</p>
+    </header>
+
+    {posts.length === 0 ? (
+      <p class="empty">No test posts yet.</p>
+    ) : (
+      <ol class="post-list">
+        {posts.map((post) => (
+          <li>
+            <a href={`/sandbox/${post.id}`}>{post.data.title}</a>
+            <span class="meta">
+              <time datetime={post.data.pubDate.toISOString()}>{dateFormat.format(post.data.pubDate)}</time>
+              · {post.id}.md · {post.data.wordCount} words
+            </span>
+          </li>
+        ))}
+      </ol>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .sandbox {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  h1 {
+    margin: 0 0 0.75rem;
+  }
+
+  header p {
+    color: var(--text-secondary);
+    margin: 0 0 2.5rem;
+  }
+
+  .post-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .post-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .post-list a {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .meta,
+  .empty {
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+</style>

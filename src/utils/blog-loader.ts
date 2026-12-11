@@ -5,14 +5,16 @@ import type { Loader } from 'astro/loaders';
 import { parsePost, postId, bodyMetadata } from './post-format.mjs';
 import { publicationDate } from './publication-date.mjs';
 
-export function blogLoader(): Loader {
+// `folder` is a directory under src/content. Only the main blog uses legacy publication dates.
+export function blogLoader(folder = 'blog'): Loader {
   return {
-    name: 'alvalog-markdown-posts',
+    name: `alvalog-markdown-posts-${folder}`,
     async load(context) {
       const { config, store, parseData, renderMarkdown, generateDigest, watcher } = context;
       const root = fileURLToPath(config.root);
-      const directory = path.join(root, 'src/content/blog');
-      const datesPath = path.join(root, 'src/content/publication-dates.json');
+      const contentDir = `src/content/${folder}`;
+      const directory = path.join(root, contentDir);
+      const datesPath = folder === 'blog' ? path.join(root, 'src/content/publication-dates.json') : undefined;
       async function files(directory: string, prefix = ''): Promise<string[]> {
         const entries = await readdir(directory, { withFileTypes: true });
         const result = await Promise.all(entries.map(async (entry) => {
@@ -22,7 +24,7 @@ export function blogLoader(): Loader {
         return result.flat().sort();
       }
       async function sync() {
-        const dates = JSON.parse(await readFile(datesPath, 'utf8'));
+        const dates = datesPath ? JSON.parse(await readFile(datesPath, 'utf8')) : {};
         const records = [];
         const ids = new Set<string>();
         for (const filename of await files(directory)) {
@@ -31,11 +33,11 @@ export function blogLoader(): Loader {
           if (ids.has(id)) throw new Error(`Duplicate post URL: ${id}`);
           ids.add(id);
           const { title, link, body } = parsePost(source, filename);
-          const pubDate = publicationDate(filename, dates, root);
+          const pubDate = publicationDate(filename, dates, root, { folder: contentDir });
           const rendered = await renderMarkdown(body);
           const metadata = bodyMetadata(rendered.html);
           const data = await parseData({ id, data: { title, link, pubDate, ...metadata }, filePath: path.join(directory, filename) });
-          records.push({ id, data, body, rendered, filePath: `src/content/blog/${filename}`, digest: generateDigest({ source, pubDate, metadata }) });
+          records.push({ id, data, body, rendered, filePath: `${contentDir}/${filename}`, digest: generateDigest({ source, pubDate, metadata }) });
         }
         // Only replace the collection after every post validates successfully.
         store.clear();
@@ -43,7 +45,7 @@ export function blogLoader(): Loader {
       }
       await sync();
       if (watcher) {
-        watcher.add([directory, datesPath]);
+        watcher.add(datesPath ? [directory, datesPath] : [directory]);
         let queue = Promise.resolve();
         const refresh = (filename: string) => {
           if (filename === datesPath || (filename.startsWith(directory + path.sep) && /\.md$/i.test(filename))) {

@@ -64,3 +64,17 @@ test('a post drafted on a branch is dated when merged into the publishing branch
     assert.equal(publicationDate('note.md', {}, root), '2026-01-10T00:00:00.000Z');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('sandbox posts are dated from their own folder and ignore blog legacy dates', () => {
+  const root = mkdtempSync(join(tmpdir(), 'alvalog-sandbox-date-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+  try {
+    git('init', '-q'); git('config', 'user.name', 'Date test'); git('config', 'user.email', 'test@example.invalid');
+    mkdirSync(join(root, 'src/content/sandbox'), { recursive: true });
+    writeFileSync(join(root, 'src/content/sandbox/note.md'), '# Test'); git('add', '.');
+    execFileSync('git', ['commit', '-qm', 'Test post'], { cwd: root, env: { ...process.env, GIT_AUTHOR_DATE: '2026-04-01T09:30:00Z', GIT_COMMITTER_DATE: '2026-04-01T09:30:00Z' }, stdio: 'pipe' });
+    const folder = 'src/content/sandbox';
+    assert.equal(publicationDate('note.md', {}, root, { folder }), '2026-04-01T09:30:00.000Z');
+    assert.throws(() => publicationDate('note.md', {}, root), /commit this new post/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
